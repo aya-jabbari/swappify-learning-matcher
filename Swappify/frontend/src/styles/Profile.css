@@ -1,0 +1,300 @@
+/* --- YOUR ORIGINAL LAYOUT UTILS --- */
+.loading-screen, .error-screen {
+    height: 100vh; display: flex; align-items: center; justify-content: center; 
+    color: #fff; background: linear-gradient(135deg, #4fd1c5 0%, #285e61 100%);
+}
+
+/* --- YOUR ORIGINAL HEADER CARD --- */
+.profile-header-card {
+    display: flex; justify-content: space-between; align-items: center;
+}
+.profile-identity { display: flex; align-items: center; gap: 20px; }
+
+.profile-avatar-large {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: #fff; color: #4fd1c5;
+    font-size: 30px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    overflow: hidden; /* Added to ensure images don't spill out */
+}
+
+.profile-text h1 { font-size: 24px; margin-bottom: 5px; }
+.badges { display: flex; gap: 10px; align-items: center; }
+
+.badge-pro {
+    background: #4fd1c5; color: #1a4d50; padding: 4px 10px; 
+    border-radius: 50px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+}
+.rating-pill { font-size: 14px; color: #ffd700; display: flex; align-items: center; }
+
+/* --- YOUR ORIGINAL BUTTONS --- */
+.edit-btn, .message-btn, .btn-save {
+    background: #fff; color: #285e61; font-weight: 600; padding: 10px 20px; 
+    border-radius: 30px; border: none; cursor: pointer; transition: 0.2s;
+}
+.edit-btn:hover, .btn-save:hover { background: #f0f0f0; transform: translateY(-2px); }
+
+.message-btn { background: #4fd1c5; color: #fff; box-shadow: 0 4px 15px rgba(79, 209, 197, 0.4); }
+
+/* --- YOUR ORIGINAL GRID SYSTEM --- */
+.profile-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 25px;
+}
+
+/* --- YOUR ORIGINAL SKILLS (Pills) --- */
+.skill-section-title { font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.skills-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.skill-pill { padding: 6px 14px; border-radius: 20px; font-size: 13px; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+.skill-pill.green { background: rgba(79, 209, 197, 0.2); border-color: #4fd1c5; }
+.skill-pill.blue { background: rgba(66, 153, 225, 0.2); border-color: #4299e1; }
+.empty-text { font-size: 13px; color: rgba(255,255,255,0.5); font-style: italic; }
+
+/* --- YOUR ORIGINAL BIO & DETAILS --- */
+.bio-text { line-height: 1.6; color: rgba(255,255,255,0.9); margin-bottom: 20px; font-size: 14px; }
+.details-list { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px; }
+.detail-row { display: flex; align-items: center; gap: 15px; color: rgba(255,255,255,0.8); font-size: 14px; }
+.detail-row i { width: 20px; text-align: center; color: #4fd1c5; }
+
+/* --- YOUR ORIGINAL REVIEWS --- */
+.reviews-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+.review-item { background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px; }
+.review-top { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.stars { color: #ffd700; font-size: 12px; }
+.review-item p { font-size: 13px; color: rgba(255,255,255,0.8); margin-bottom: 5px; }
+.review-item small { font-size: 11px; color: rgba(255,255,255,0.4); }
+
+/* --- YOUR ORIGINAL MODAL --- */
+.modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center; z-index: 3000;
+}
+
+.modal-glass {
+    width: 500px; background: rgba(24, 40, 50, 0.95); 
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 30px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+}
+
+.modal-header { display: flex; justify-content: space-between; margin-bottom: 20px; align-items: center; }
+.close-icon { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; }
+
+.form-group { margin-bottom: 15px; }
+.form-group label { display: block; margin-bottom: 8px; font-size: 13px; color: #a0aec0; }
+.textarea-box { height: 100px; resize: none; font-family: inherit; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.btn-cancel { background: transparent; color: #a0aec0; border: none; cursor: pointer; padding: 10px 20px; }
+.btn-cancel:hover { color: #fff; }
+
+.msg { padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 15px; text-align: center; }
+.msg.success { background: rgba(79, 209, 197, 0.2); color: #4fd1c5; }
+.msg.error { background: rgba(229, 62, 62, 0.2); color: #fc8181; }
+
+
+/* ============================================================
+   NEW MASTERPIECE ADDITIONS (Merging below your code)
+   ============================================================ */
+
+/* Avatar Image display */
+.avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Edit Photo Preview in Modal */
+.photo-upload-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.avatar-preview-wrapper {
+    position: relative;
+    width: 100px;
+    height: 100px;
+}
+
+.avatar-preview-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #4fd1c5;
+}
+
+.photo-label {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    background: #285e61;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: 1px solid #4fd1c5;
+}
+
+/* Mastery Progress Bars */
+.skill-mastery-row {
+    margin-bottom: 15px;
+}
+
+.skill-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: rgba(255,255,255,0.9);
+}
+
+.progress-bar-container {
+    width: 100%;
+    height: 7px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progress-bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.6s ease-out;
+}
+
+.progress-bar-fill.teach { background: #4fd1c5; }
+.progress-bar-fill.learn { background: #4299e1; }
+
+/* Modal Skill Row Editing */
+.skill-row-edit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(0,0,0,0.2);
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+.skill-slider {
+    flex: 1;
+    accent-color: #4fd1c5;
+}
+
+.remove-btn {
+    background: none;
+    border: none;
+    color: #fc8181;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+
+/* Modal Scrollbar Fixes */
+.modal-body-scroll {
+    max-height: 60vh; /* Limits form height so buttons stay visible */
+    overflow-y: auto;
+    padding-right: 15px;
+    margin-bottom: 10px;
+}
+
+/* Custom Scrollbar for the Teal Theme */
+.modal-body-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+.modal-body-scroll::-webkit-scrollbar-thumb {
+    background: #4fd1c5;
+    border-radius: 10px;
+}
+.modal-body-scroll::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+/* Grid for Phone/Education */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+/* Ensure Avatar Image fits the circle */
+.avatar-preview-img, .avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.divider {
+    border: 0;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    margin: 20px 0;
+}
+
+/* Add Skill Button Style */
+.btn-add-skill {
+    background: #4fd1c5;
+    color: #1a4d50;
+    border: none;
+    border-radius: 8px;
+    padding: 0 15px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+/* Modal Scrollbar Fixes */
+.modal-body-scroll {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding-right: 15px;
+    margin-bottom: 10px;
+}
+
+.modal-body-scroll::-webkit-scrollbar { width: 6px; }
+.modal-body-scroll::-webkit-scrollbar-thumb {
+    background: #4fd1c5;
+    border-radius: 10px;
+}
+
+/* Mastery Progress Bars */
+.skill-mastery-row { margin-bottom: 15px; }
+.skill-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: rgba(255,255,255,0.9);
+}
+
+.progress-bar-container {
+    width: 100%;
+    height: 7px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progress-bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.6s ease-out;
+}
+
+.progress-bar-fill.teach { background: #4fd1c5; box-shadow: 0 0 8px rgba(79, 209, 197, 0.4); }
+.progress-bar-fill.learn { background: #4299e1; box-shadow: 0 0 8px rgba(66, 153, 225, 0.4); }
+
+/* Avatar Fix */
+.avatar-preview-img, .avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}

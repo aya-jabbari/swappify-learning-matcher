@@ -1,0 +1,303 @@
+import { useState } from "react";
+import API from "../api";
+import "../App.css";
+
+export default function Login() {
+  const [isToggled, setIsToggled] = useState(false);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [registerForm, setRegisterForm] = useState({ name: "", email: "", password: "", password_confirmation: "" });
+  const [loginMessage, setLoginMessage] = useState("");
+  const [registerMessage, setRegisterMessage] = useState("");
+  const [loginErrors, setLoginErrors] = useState({});
+  const [registerErrors, setRegisterErrors] = useState({});
+
+  const handleLoginChange = (e) => setLoginForm({ ...loginForm, [e.target.name]: e.target.value });
+  const handleRegisterChange = (e) => setRegisterForm({ ...registerForm, [e.target.name]: e.target.value });
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    setLoginErrors({});
+    setLoginMessage("");
+    try {
+      const res = await API.post("/login", loginForm);
+      localStorage.setItem("token", res.data.token);
+      window.location.href = "/dashboard";
+    } catch (err) {
+      if (err.response?.data?.errors) {
+        setLoginErrors(err.response.data.errors);
+      } else if (err.response?.data?.message === "Invalid credentials") {
+        setLoginMessage("Password incorrect. Please try again.");
+      } else {
+        setLoginMessage(err.response?.data?.message || "Error logging in");
+      }
+    }
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setRegisterErrors({});
+    setRegisterMessage("");
+
+    // Password validation
+    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/;
+    if (!passwordRegex.test(registerForm.password)) {
+      setRegisterErrors({
+        password: ["Password must be at least 8 characters long and include both letters and numbers."],
+      });
+      return;
+    }
+
+    try {
+      const res = await API.post("/register", registerForm);
+      localStorage.setItem("token", res.data.token);
+      setRegisterMessage("Registered successfully!");
+      setRegisterForm({ name: "", email: "", password: "", password_confirmation: "" });
+      setTimeout(() => (window.location.href = "/dashboard"), 1000);
+    } catch (err) {
+      if (err.response?.data?.errors) {
+        setRegisterErrors(err.response.data.errors);
+        setRegisterMessage("Please fix the errors below");
+      } else {
+        setRegisterMessage(err.response?.data?.message || "Error registering");
+      }
+    }
+  };
+
+  return (
+    <div className={isToggled ? "auth-wrapper toggled" : "auth-wrapper"}>
+      <div className="background-shape"></div>
+      <div className="secondary-shape"></div>
+
+      {/* --- LOGIN PANEL --- */}
+      <div className="credentials-panel signin">
+        <h2 className="slide-element">Login</h2>
+        <form onSubmit={handleLoginSubmit}>
+          <div className="field-wrapper slide-element">
+            <input
+              type="text"
+              name="email"
+              required
+              placeholder=" "
+              value={loginForm.email}
+              onChange={handleLoginChange}
+            />
+            <label>Username</label>
+            <i className="fa-solid fa-user"></i>
+            {loginErrors.email && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {loginErrors.email[0]}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <input
+              type="password"
+              name="password"
+              required
+              placeholder=" "
+              value={loginForm.password}
+              onChange={handleLoginChange}
+            />
+            <label>Password</label>
+            <i className="fa-solid fa-lock"></i>
+            {loginMessage && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {loginMessage}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <button className="submit-button" type="submit">
+              Login
+            </button>
+          </div>
+          <div className="switch-link slide-element">
+            <p>
+              Don't have an account? <br />
+              <a
+                href="#"
+                className="register-trigger"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsToggled(true);
+                }}
+              >
+                Sign Up
+              </a>
+            </p>
+          </div>
+        </form>
+      </div>
+
+      {/* --- WELCOME BACK --- */}
+      <div className="welcome-section signin">
+        <h2 className="slide-element">WELCOME BACK!</h2>
+      </div>
+
+      {/* --- REGISTER PANEL --- */}
+      <div className="credentials-panel signup">
+        <h2 className="slide-element">Register</h2>
+        <form onSubmit={handleRegisterSubmit}>
+          {registerMessage && (
+            <div
+              className="slide-element"
+              style={{
+                marginBottom: "1rem",
+                padding: "0.5rem",
+                textAlign: "center",
+                color: registerMessage.includes("successfully")
+                  ? "#4caf50"
+                  : "#f44336",
+                fontSize: "0.9rem",
+                marginTop: "-10px",
+              }}
+            >
+              {registerMessage}
+            </div>
+          )}
+          <div className="field-wrapper slide-element">
+            <input
+              type="text"
+              name="name"
+              required
+              placeholder=" "
+              value={registerForm.name}
+              onChange={handleRegisterChange}
+            />
+            <label>Username</label>
+            <i className="fa-solid fa-user"></i>
+            {registerErrors.name && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {registerErrors.name[0]}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder=" "
+              value={registerForm.email}
+              onChange={handleRegisterChange}
+            />
+            <label>Email</label>
+            <i className="fa-solid fa-envelope"></i>
+            {registerErrors.email && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {registerErrors.email[0]}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <input
+              type="password"
+              name="password"
+              required
+              placeholder=" "
+              value={registerForm.password}
+              onChange={handleRegisterChange}
+            />
+            <label>Password</label>
+            <i className="fa-solid fa-lock"></i>
+            {registerErrors.password && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {registerErrors.password[0]}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <input
+              type="password"
+              name="password_confirmation"
+              required
+              placeholder=" "
+              value={registerForm.password_confirmation}
+              onChange={handleRegisterChange}
+            />
+            <label>Confirm Password</label>
+            <i className="fa-solid fa-lock"></i>
+            {registerErrors.password_confirmation && (
+              <span
+                style={{
+                  position: "absolute",
+                  bottom: "-18px",
+                  left: 0,
+                  fontSize: "10px",
+                  color: "red",
+                }}
+              >
+                {registerErrors.password_confirmation[0]}
+              </span>
+            )}
+          </div>
+          <div className="field-wrapper slide-element">
+            <button className="submit-button" type="submit">
+              Register
+            </button>
+          </div>
+          <div className="switch-link slide-element">
+            <p>
+              Already have an account? <br />
+              <a
+                href="#"
+                className="login-trigger"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsToggled(false);
+                }}
+              >
+                Sign In
+              </a>
+            </p>
+          </div>
+        </form>
+      </div>
+
+      {/* --- WELCOME --- */}
+      <div className="welcome-section signup">
+        <h2 className="slide-element">WELCOME!</h2>
+      </div>
+    </div>
+  );
+}
