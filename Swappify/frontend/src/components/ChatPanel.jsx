@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import API from '../api';
 import styles from './ChatPanel.module.css';
 
-export default function ChatPanel({ user }) {
+export default function ChatPanel({ user, openWithUserId, openWithUserName }) {
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -15,6 +15,49 @@ export default function ChatPanel({ user }) {
     const interval = setInterval(loadConversations, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  // Helper: ensure conversation has an `other_user` object with id/name
+  const getOtherUser = (conv) => {
+    if (!conv) return { id: null, name: 'Unknown' };
+    if (conv.other_user) return conv.other_user;
+    if (conv.other_user_name && conv.other_user_id) return { id: conv.other_user_id, name: conv.other_user_name };
+    // try participants array
+    if (Array.isArray(conv.participants) && user) {
+      const other = conv.participants.find(p => p.id !== user.id);
+      if (other) return other;
+    }
+    // try to find an `other_user`-like field
+    const candidate = conv.users?.find(u => u.id !== user?.id) || null;
+    if (candidate) return candidate;
+    return { id: null, name: openWithUserName || 'Conversation' };
+  };
+
+  // If parent requests opening a conversation with a specific user id,
+  // ensure the conversation exists and select it.
+  useEffect(() => {
+    if (!openWithUserId) return;
+
+    const openConversation = async () => {
+      try {
+        const res = await API.post(`/conversations/start/${openWithUserId}`);
+        const conv = res.data;
+        if (conv) {
+          // normalize other_user
+          conv.other_user = getOtherUser(conv);
+          // include in conversations list if missing
+          setConversations(prev => {
+            const exists = prev.find(c => c.id === conv.id);
+            return exists ? prev : [conv, ...prev];
+          });
+          setSelectedConversation(conv);
+        }
+      } catch (err) {
+        console.error('openConversation', err);
+      }
+    };
+
+    openConversation();
+  }, [openWithUserId]);
 
   useEffect(() => {
     if (selectedConversation) {
@@ -34,7 +77,8 @@ export default function ChatPanel({ user }) {
     setLoadingConversations(true);
     try {
       const res = await API.get('/conversations');
-      setConversations(res.data || []);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setConversations(list.map(c => ({ ...c, other_user: getOtherUser(c) })));
     } catch (err) {
       console.error('loadConversations', err);
     } finally {
@@ -56,7 +100,7 @@ export default function ChatPanel({ user }) {
   };
 
   const sendMessage = async () => {
-    if (!messageText.trim() || !selectedConversation) return;
+    if (!messageText.trim() || !selectedConversation || !user) return;
 
     const body = messageText.trim();
     const tempMessage = {
@@ -85,34 +129,46 @@ export default function ChatPanel({ user }) {
     return (
       <div className={styles.container}>
         <div className={styles.header}>
+          <i className="fa-solid fa-messages" style={{fontSize: '18px', color: 'var(--chat-primary)'}}></i>
           <h3 className={styles.title}>Messages</h3>
         </div>
 
         <div className={styles.conversationsList}>
           {loadingConversations ? (
-            <div className={styles.emptyText}>Chargement...</div>
+            <div className={styles.emptyText}>
+              <i className="fa-solid fa-spinner" style={{animation: 'spin 1s linear infinite', fontSize: '24px', marginBottom: '12px', display: 'block'}}></i>
+              Loading conversations...
+            </div>
           ) : conversations.length === 0 ? (
-            <p className={styles.emptyText}>Pas de conversations pour le moment</p>
+            <div className={styles.emptyText}>
+              <i className="fa-solid fa-inbox" style={{fontSize: '48px', opacity: 0.3, marginBottom: '12px', display: 'block'}}></i>
+              <p style={{margin: 0}}>No conversations yet</p>
+              <small style={{fontSize: '12px', opacity: 0.6}}>Start chatting with someone!</small>
+            </div>
           ) : (
-            conversations.map(conv => (
-              <button
-                key={conv.id}
-                onClick={() => selectConversation(conv)}
-                className={styles.conversationItem}
-              >
-                <div className={styles.conversationMeta}>
-                  <div className={styles.avatarPlaceholder} aria-hidden />
-                  <div>
-                    <div className={styles.conversationName}>{conv.other_user.name}</div>
-                    {conv.last_message && (
-                      <div className={styles.lastMessage}>
-                        {conv.last_message.body.substring(0, 60)}
-                      </div>
-                    )}
+            conversations.map(conv => {
+              const otherUser = getOtherUser(conv);
+              const initial = otherUser.name?.charAt(0).toUpperCase() || '?';
+              return (
+                <button
+                  key={conv.id}
+                  onClick={() => selectConversation(conv)}
+                  className={styles.conversationItem}
+                >
+                  <div className={styles.conversationMeta}>
+                    <div className={styles.avatarPlaceholder}>{initial}</div>
+                    <div>
+                      <div className={styles.conversationName}>{otherUser.name}</div>
+                      {conv.last_message && (
+                        <div className={styles.lastMessage}>
+                          {conv.last_message.body.substring(0, 50)}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))
+                </button>
+              );
+            })
           )}
         </div>
       </div>
@@ -123,39 +179,49 @@ export default function ChatPanel({ user }) {
     <div className={styles.container}>
       <div className={styles.header}>
         <button onClick={() => setSelectedConversation(null)} className={styles.backBtn}>
-          ← Retour
+          <i className="fa-solid fa-arrow-left"></i> Back
         </button>
-        <div className={styles.chatTitleArea}>
-          <div className={styles.avatarPlaceholder} aria-hidden />
-          <div className={styles.chatTitle}>{selectedConversation.other_user.name}</div>
+          <div className={styles.chatTitleArea}>
+          <div className={styles.avatarPlaceholder}>
+            {(selectedConversation?.other_user?.name || getOtherUser(selectedConversation).name)?.charAt(0).toUpperCase() || '?'}
+          </div>
+          <div className={styles.chatTitle}>{selectedConversation?.other_user?.name || getOtherUser(selectedConversation).name}</div>
         </div>
       </div>
 
       <div className={styles.messagesContainer} role="log" aria-live="polite">
-        {messages.map(msg => (
-          <div
-            key={msg.id}
-            className={`${styles.message} ${msg.sender_id === user.id ? styles.messageSent : styles.messageReceived}`}
-          >
-            <div className={styles.messageBody}>{msg.body}</div>
-            <div className={styles.messageMeta}>{new Date(msg.created_at).toLocaleTimeString()}</div>
+        {messages.length === 0 ? (
+          <div className={styles.emptyText}>
+            <i className="fa-solid fa-comment-dots" style={{fontSize: '48px', opacity: 0.2, marginBottom: '12px', display: 'block'}}></i>
+            <p style={{margin: 0}}>No messages yet</p>
+            <small style={{fontSize: '12px', opacity: 0.5}}>Start the conversation!</small>
           </div>
-        ))}
+        ) : (
+          messages.map(msg => (
+            <div
+              key={msg.id}
+              className={`${styles.message} ${msg.sender_id === user.id ? styles.messageSent : styles.messageReceived}`}
+            >
+              <div className={styles.messageBody}>{msg.body}</div>
+              <div className={styles.messageMeta}>{new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</div>
+            </div>
+          ))
+        )}
         <div ref={messagesEndRef} />
       </div>
 
       <div className={styles.inputArea}>
         <input
-          aria-label="Votre message"
+          aria-label="Your message"
           type="text"
           value={messageText}
           onChange={e => setMessageText(e.target.value)}
           onKeyPress={e => e.key === 'Enter' && sendMessage()}
-          placeholder="Écrire un message..."
+          placeholder="Type a message..."
           className={styles.input}
         />
-        <button onClick={sendMessage} className={styles.sendBtn}>
-          Envoyer
+        <button onClick={sendMessage} className={styles.sendBtn} disabled={!messageText.trim()}>
+          <i className="fa-solid fa-paper-plane"></i>
         </button>
       </div>
     </div>

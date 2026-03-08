@@ -1,11 +1,12 @@
 import axios from "axios";
 
+// Prefer Vite proxy in development so frontend does not break on CORS or Vite port changes.
 const envUrl = import.meta.env.VITE_API_URL;
-const defaultUrl = "http://127.0.0.1:8000/api";
-const baseURL = envUrl && envUrl.length > 0 ? envUrl : defaultUrl;
+const baseURL = envUrl && envUrl.length > 0 ? envUrl : "/api";
 
 const API = axios.create({
   baseURL,
+  timeout: 15000,
 });
 
 // Automatically attach token

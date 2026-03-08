@@ -22,9 +22,13 @@ export default function RateModal({ swapRequestId, ratedUserId, onClose, onSucce
       });
 
       if (onSuccess) onSuccess(response.data);
+      
+      // Dispatch event to refresh profile page if it's open
+      window.dispatchEvent(new CustomEvent("profile-updated"));
+      
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || "Erreur lors de l'envoi de l'évaluation");
+      setError(err.response?.data?.message || "Error submitting rating");
     } finally {
       setLoading(false);
     }
@@ -34,13 +38,13 @@ export default function RateModal({ swapRequestId, ratedUserId, onClose, onSucce
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>Évaluer cet utilisateur</h2>
+          <h2>Rate This User</h2>
           <button className="close-btn" onClick={onClose}>✕</button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Évaluation</label>
+            <label>Rating</label>
             <div className="star-rating">
               {[1, 2, 3, 4, 5].map(star => (
                 <button
@@ -53,16 +57,16 @@ export default function RateModal({ swapRequestId, ratedUserId, onClose, onSucce
                 </button>
               ))}
             </div>
-            <p className="rating-text">{score} sur 5 étoiles</p>
+            <p className="rating-text">{score} out of 5 stars</p>
           </div>
 
           <div className="form-group">
-            <label htmlFor="comment">Commentaire (optionnel)</label>
+            <label htmlFor="comment">Comment (optional)</label>
             <textarea
               id="comment"
               value={comment}
               onChange={e => setComment(e.target.value)}
-              placeholder="Partagez votre expérience avec cet utilisateur..."
+              placeholder="Share your experience with this user..."
               maxLength={500}
             />
             <small>{comment.length}/500</small>
@@ -72,10 +76,10 @@ export default function RateModal({ swapRequestId, ratedUserId, onClose, onSucce
 
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>
-              Annuler
+              Cancel
             </button>
             <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? "Envoi..." : "Soumettre l'évaluation"}
+              {loading ? "Submitting..." : "Submit Rating"}
             </button>
           </div>
         </form>

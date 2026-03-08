@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import API from "../api";
 import EditProfile from "../components/EditProfile"; 
 import "../styles/Profile.css";
@@ -7,10 +7,31 @@ import "../styles/Profile.css";
 export default function Profile() {
   const { userId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  const [isNotificationDropdownOpen, setIsNotificationDropdownOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [deletingRatingId, setDeletingRatingId] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [editingSkillId, setEditingSkillId] = useState(null);
+  const [editingLevel, setEditingLevel] = useState(50);
+  const [savingSkill, setSavingSkill] = useState(false);
+
+  // --- LOGOUT FUNCTION ---
+  const handleLogout = async () => {
+    try {
+      await API.post("/logout");
+    } catch (err) {
+      console.error("Logout error:", err);
+    } finally {
+      localStorage.removeItem("token");
+      navigate("/");
+    }
+  };
+
     useEffect(() => {
         API.get("/me").then(res => setCurrentUser(res.data)).catch(err => console.error(err));
     }, []);
@@ -19,6 +40,8 @@ export default function Profile() {
         setLoading(true);
         API.get(`/user/${userId}`)
             .then(res => {
+                console.log("Profile API Response:", res.data);
+                console.log("Profile skills from API:", res.data.skills);
                 setProfile(res.data);
                 setLoading(false);
             })
@@ -45,32 +68,151 @@ export default function Profile() {
   const startChat = async () => {
     try {
       await API.post(`/conversations/start/${userId}`);
-      navigate('/dashboard');
+            navigate('/dashboard', {
+                state: {
+                    openChatWithUserId: Number(userId),
+                    openChatWithUserName: profile?.name || null,
+                },
+            });
     } catch (err) { console.error(err); }
   };
 
-  if (loading) return <div className="loading-screen">Chargement...</div>;
-  if (!profile) return <div className="error-screen">Profil non trouvé</div>;
+  const deleteRating = async (ratingId) => {
+    if (!window.confirm('Delete this rating? This cannot be undone.')) {
+      return;
+    }
+    
+    setDeletingRatingId(ratingId);
+    try {
+      await API.delete(`/ratings/${ratingId}`);
+      if (window.showSuccess) {
+        window.showSuccess('Rating deleted successfully');
+      }
+      fetchProfile(); // Refresh to show updated ratings
+    } catch (err) {
+      console.error(err);
+      if (window.showError) {
+        window.showError(err.response?.data?.message || 'Failed to delete rating');
+      }
+    } finally {
+      setDeletingRatingId(null);
+    }
+  };
+
+  const startEditingSkill = (skillId, currentLevel) => {
+    setEditingSkillId(skillId);
+    setEditingLevel(currentLevel || 50);
+  };
+
+  const saveSkillLevel = async (skillId) => {
+    setSavingSkill(true);
+    try {
+      // Update the skill in the current profile state
+      const updatedSkills = profile.skills.map(s => 
+        s.id === skillId ? {...s, level: editingLevel} : s
+      );
+      
+      // Send all skills to the backend
+      const data = new FormData();
+      data.append("phone", profile.phone || "");
+      data.append("education", profile.education || "");
+      data.append("bio", profile.bio || "");
+      
+      updatedSkills.forEach((skill, index) => {
+        data.append(`skills[${index}][name]`, skill.skill_name);
+        data.append(`skills[${index}][level]`, skill.level);
+        data.append(`skills[${index}][type]`, skill.type);
+      });
+
+      const response = await API.post("/profile?_method=PUT", data, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      console.log("Skill updated:", response.data);
+      
+      // Update local profile with new skills
+      setProfile(prev => ({...prev, skills: updatedSkills}));
+      setEditingSkillId(null);
+      
+      if (window.showSuccess) {
+        window.showSuccess('Skill level updated');
+      }
+    } catch (err) {
+      console.error(err);
+      if (window.showError) {
+        window.showError(err.response?.data?.message || 'Failed to update skill');
+      }
+    } finally {
+      setSavingSkill(false);
+    }
+  };
+
+  const cancelEditingSkill = () => {
+    setEditingSkillId(null);
+    setEditingLevel(50);
+  };
+
+  if (loading) return (
+    <div className="loading-screen">
+      <div className="spinner-wrapper">
+        <div className="spinner"></div>
+        <p className="loading-text">Loading profile...</p>
+      </div>
+    </div>
+  );
+  if (!profile) return (
+    <div className="error-screen">
+      <div className="error-wrapper">
+        <i className="fa-solid fa-circle-exclamation" style={{fontSize: '48px', marginBottom: '16px'}}></i>
+        <p>Profile not found</p>
+      </div>
+    </div>
+  );
 
   const isMyProfile = currentUser && currentUser.id === profile.id;
   
   // LOGIC: Pro Member if they have more than 5 ratings and an average > 4.0
-  const isPro = profile.rating_count >= 5 && profile.rating_avg >= 4.0;
+  const ratingCount = profile.ratings?.length || profile.rating_count || 0;
+  const ratingAvg = profile.rating_avg || 0;
+  const isPro = ratingCount >= 5 && ratingAvg >= 4.0;
 
   return (
-    <div className="dashboard-container">
-      <div className="sidebar">
-        <div className="brand">Swappify</div>
+    <div className="dashboard-container page-wrapper">
+      <div className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`}>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px'}}>
+          <div className="brand"><i className="fa-solid fa-circle-nodes" style={{color: '#4fd1c5'}}></i> Swappify</div>
+          <button 
+            className="sidebar-close-btn"
+            onClick={() => setSidebarOpen(false)}
+            style={{background: 'none', border: 'none', color: '#fff', fontSize: '24px', cursor: 'pointer', display: 'none'}}
+          >
+            <i className="fa-solid fa-xmark"></i>
+          </button>
+        </div>
         <div className="nav-links">
-          <div className="nav-item" onClick={() => navigate('/dashboard')}><i className="fa-solid fa-graduation-cap"></i> Learn</div>
-          <div className="nav-item" onClick={() => navigate('/swap')}><i className="fa-solid fa-right-left"></i> Swaps</div>
-          <div className="nav-item"><i className="fa-solid fa-magnifying-glass"></i> My Swaps</div>
-          <div className="nav-item active"><i className="fa-solid fa-user"></i> Profile</div>
-          <div className="nav-item"><i className="fa-solid fa-gear"></i> Settings</div>
+          <div className={`nav-item ${location.pathname === '/my-swaps' ? 'active' : ''}`} onClick={() => { navigate('/my-swaps'); setSidebarOpen(false); }}>
+            <i className="fa-solid fa-magnifying-glass"></i> My Swaps
+          </div>
+          <div className={`nav-item ${location.pathname.startsWith('/profile') ? 'active' : ''}`} onClick={() => { navigate(`/profile/${currentUser?.id || userId}`); setSidebarOpen(false); }}>
+            <i className="fa-solid fa-user"></i> Profile
+          </div>
+          <div className={`nav-item ${location.pathname === '/settings' ? 'active' : ''}`} onClick={() => { navigate('/settings'); setSidebarOpen(false); }}>
+            <i className="fa-solid fa-gear"></i> Settings
+          </div>
+          <div className="nav-item logout-item" onClick={() => { handleLogout(); setSidebarOpen(false); }} style={{ borderTop: '1px solid rgba(255,255,255,0.1)', marginTop: 'auto', paddingTop: '10px' }}>
+            <i className="fa-solid fa-sign-out-alt"></i> Logout
+          </div>
         </div>
       </div>
 
       <div className="main-content">
+        <button 
+          className="hamburger-menu" 
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          style={{display: 'none', background: 'none', border: 'none', color: '#fff', fontSize: '24px', cursor: 'pointer', marginBottom: '15px'}}
+        >
+          <i className="fa-solid fa-bars"></i>
+        </button>
         <div className="glass-card profile-header-card">
             <div className="profile-identity">
                 <div className="profile-avatar-large">
@@ -85,8 +227,8 @@ export default function Profile() {
                     <div className="badges">
                         {isPro && <span className="badge-pro">Pro Member</span>}
                         <div className="rating-pill">
-                            ★ {profile.rating_avg ? profile.rating_avg.toFixed(1) : "New"} 
-                            <span style={{opacity:0.7, fontSize:'12px', marginLeft:'5px'}}>({profile.rating_count} avis)</span>
+                            ★ {ratingAvg ? ratingAvg.toFixed(1) : "New"} 
+                            <span style={{opacity:0.7, fontSize:'12px', marginLeft:'5px'}}>({ratingCount} reviews)</span>
                         </div>
                     </div>
                 </div>
@@ -117,10 +259,42 @@ export default function Profile() {
                         <div key={s.id} className="skill-mastery-row">
                             <div className="skill-info">
                                 <span>{s.skill_name}</span>
-                                <span>{s.level || 50}%</span>
+                                {editingSkillId === s.id ? (
+                                    <div className="skill-edit-controls">
+                                        <input 
+                                            type="number" 
+                                            min="0" 
+                                            max="100" 
+                                            value={editingLevel}
+                                            onChange={(e) => setEditingLevel(Number(e.target.value))}
+                                            className="skill-level-input"
+                                        />
+                                        <button 
+                                            onClick={() => saveSkillLevel(s.id)}
+                                            className="skill-save-btn"
+                                            disabled={savingSkill}
+                                        >
+                                            {savingSkill ? '...' : '✓'}
+                                        </button>
+                                        <button 
+                                            onClick={cancelEditingSkill}
+                                            className="skill-cancel-btn"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <span 
+                                        onClick={() => isMyProfile && startEditingSkill(s.id, s.level || 50)}
+                                        style={{cursor: isMyProfile ? 'pointer' : 'default'}}
+                                        className={isMyProfile ? 'editable-percent' : ''}
+                                    >
+                                        {s.level || 50}%
+                                    </span>
+                                )}
                             </div>
                             <div className="progress-bar-container">
-                                <div className="progress-bar-fill teach" style={{width: `${s.level || 50}%`}}></div>
+                                <div className="progress-bar-fill teach" style={{width: `${editingSkillId === s.id ? editingLevel : (s.level || 50)}%`}}></div>
                             </div>
                         </div>
                     ))}
@@ -133,10 +307,42 @@ export default function Profile() {
                         <div key={s.id} className="skill-mastery-row">
                             <div className="skill-info">
                                 <span>{s.skill_name}</span>
-                                <span>{s.level || 50}%</span>
+                                {editingSkillId === s.id ? (
+                                    <div className="skill-edit-controls">
+                                        <input 
+                                            type="number" 
+                                            min="0" 
+                                            max="100" 
+                                            value={editingLevel}
+                                            onChange={(e) => setEditingLevel(Number(e.target.value))}
+                                            className="skill-level-input"
+                                        />
+                                        <button 
+                                            onClick={() => saveSkillLevel(s.id)}
+                                            className="skill-save-btn"
+                                            disabled={savingSkill}
+                                        >
+                                            {savingSkill ? '...' : '✓'}
+                                        </button>
+                                        <button 
+                                            onClick={cancelEditingSkill}
+                                            className="skill-cancel-btn"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <span 
+                                        onClick={() => isMyProfile && startEditingSkill(s.id, s.level || 50)}
+                                        style={{cursor: isMyProfile ? 'pointer' : 'default'}}
+                                        className={isMyProfile ? 'editable-percent' : ''}
+                                    >
+                                        {s.level || 50}%
+                                    </span>
+                                )}
                             </div>
                             <div className="progress-bar-container">
-                                <div className="progress-bar-fill learn" style={{width: `${s.level || 50}%`}}></div>
+                                <div className="progress-bar-fill learn" style={{width: `${editingSkillId === s.id ? editingLevel : (s.level || 50)}%`}}></div>
                             </div>
                         </div>
                     ))}
@@ -163,6 +369,20 @@ export default function Profile() {
                              <div className="review-top">
                                  <strong>{rating.rater.name}</strong>
                                  <span className="stars">{"★".repeat(rating.score)}</span>
+                                 {currentUser && rating.rater.id === currentUser.id && (
+                                     <button 
+                                         className="delete-rating-btn" 
+                                         onClick={() => deleteRating(rating.id)}
+                                         disabled={deletingRatingId === rating.id}
+                                         style={{marginLeft: 'auto'}}
+                                     >
+                                         {deletingRatingId === rating.id ? (
+                                             <i className="fa-solid fa-spinner fa-spin"></i>
+                                         ) : (
+                                             <i className="fa-solid fa-trash"></i>
+                                         )}
+                                     </button>
+                                 )}
                              </div>
                              <p>{rating.comment}</p>
                              <small>{new Date(rating.created_at).toLocaleDateString()}</small>

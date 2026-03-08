@@ -14,6 +14,9 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/change-password', [AuthController::class, 'changePassword']);
+    Route::get('/settings', [AuthController::class, 'getSettings']);
+    Route::put('/settings', [AuthController::class, 'updateSettings']);
     
     Route::get('/skills/search', [SkillsController::class, 'searchSkills']);
 });
@@ -31,11 +34,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/swap-requests/sent', [SwapRequestController::class, 'sent']);
     Route::post('/swap-request/{id}/accept', [SwapRequestController::class, 'accept']);
     Route::post('/swap-request/{id}/reject', [SwapRequestController::class, 'reject']);
+    Route::delete('/swap-request/{id}', [SwapRequestController::class, 'delete']);
     Route::delete('/skills/{id}', [SkillsController::class, 'deleteSkill']);
     
     // Routes profil
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::post('/rate', [ProfileController::class, 'rate']);
+    Route::delete('/ratings/{ratingId}', [ProfileController::class, 'deleteRating']);
 
     // Delete profile photo
     Route::post('/profile/photo/delete', [ProfileController::class, 'deletePhoto']);

@@ -64,7 +64,7 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        $user = $request->user();
+        $user = $request->user()->load('skills');
         $userData = $user->toArray();
         $userData['profile_photo_url'] = $user->photo ? asset($user->photo) : null;
         $userData['photo_url'] = $user->photo ? asset($user->photo) : null;
@@ -79,7 +79,68 @@ class AuthController extends Controller
             'message' => 'Logged out'
         ]);
     }
-public function getFeaturedUsers()
+
+    public function changePassword(Request $request)
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+            'new_password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $user = $request->user();
+
+        // Check current password
+        if (!Hash::check($request->current_password, $user->password)) {
+            return response()->json([
+                'message' => 'Current password is incorrect'
+            ], 401);
+        }
+
+        // Update password
+        $user->update([
+            'password' => Hash::make($request->new_password),
+        ]);
+
+        return response()->json([
+            'message' => 'Password changed successfully'
+        ]);
+    }
+
+    public function getSettings(Request $request)
+    {
+        $user = $request->user();
+        return response()->json([
+            'notify_new_requests' => $user->notify_new_requests,
+            'notify_messages' => $user->notify_messages,
+            'profile_public' => $user->profile_public,
+            'show_in_search' => $user->show_in_search,
+        ]);
+    }
+
+    public function updateSettings(Request $request)
+    {
+        $request->validate([
+            'notify_new_requests' => 'boolean',
+            'notify_messages' => 'boolean',
+            'profile_public' => 'boolean',
+            'show_in_search' => 'boolean',
+        ]);
+
+        $user = $request->user();
+        $user->update($request->all());
+
+        return response()->json([
+            'message' => 'Settings updated successfully',
+            'settings' => [
+                'notify_new_requests' => $user->notify_new_requests,
+                'notify_messages' => $user->notify_messages,
+                'profile_public' => $user->profile_public,
+                'show_in_search' => $user->show_in_search,
+            ]
+        ]);
+    }
+
+    public function getFeaturedUsers()
 {
     // Fetch 10 users with their skills
     // We eager load 'skills' to keep the masterpiece performant

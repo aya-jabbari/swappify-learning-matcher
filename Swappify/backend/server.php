@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 // Direct server runner to bypass Laravel's Process class issues on Windows
 

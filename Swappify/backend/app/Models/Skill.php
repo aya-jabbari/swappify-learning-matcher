@@ -9,7 +9,7 @@ class Skill extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'skill_name', 'type'];
+    protected $fillable = ['user_id', 'skill_name', 'type', 'level'];
 
     public function user()
 {

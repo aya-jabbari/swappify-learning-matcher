@@ -70,5 +70,20 @@ class SwapRequestController extends Controller
 
         return response()->json($swap);
     }
+
+    public function delete(Request $request, $id)
+    {
+        $swap = SwapRequest::where('id', $id)
+            ->where('sender_id', $request->user()->id)
+            ->firstOrFail();
+
+        if ($swap->status !== 'pending') {
+            return response()->json(['message' => 'You can only delete pending swap requests'], 400);
+        }
+
+        $swap->delete();
+
+        return response()->json(['message' => 'Swap request deleted successfully']);
+    }
 }
 

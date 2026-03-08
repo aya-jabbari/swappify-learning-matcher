@@ -64,9 +64,44 @@ export default function Login() {
   };
 
   return (
-    <div className={isToggled ? "auth-wrapper toggled" : "auth-wrapper"}>
-      <div className="background-shape"></div>
-      <div className="secondary-shape"></div>
+    <>
+      {/* Animated Background Icons */}
+      <div className="floating-icons-login">
+        <i className="fa-solid fa-code floating-icon icon-1"></i>
+        <i className="fa-solid fa-laptop-code floating-icon icon-2"></i>
+        <i className="fa-solid fa-book floating-icon icon-3"></i>
+        <i className="fa-solid fa-lightbulb floating-icon icon-4"></i>
+        <i className="fa-solid fa-graduation-cap floating-icon icon-5"></i>
+        <i className="fa-solid fa-rocket floating-icon icon-6"></i>
+        <i className="fa-solid fa-brain floating-icon icon-7"></i>
+        <i className="fa-solid fa-users floating-icon icon-8"></i>
+        <i className="fa-solid fa-puzzle-piece floating-icon icon-9"></i>
+        <i className="fa-solid fa-chart-line floating-icon icon-10"></i>
+        <i className="fa-solid fa-book-open floating-icon icon-11"></i>
+        <i className="fa-solid fa-microchip floating-icon icon-12"></i>
+        <i className="fa-solid fa-arrows-rotate floating-icon icon-13"></i>
+        <i className="fa-solid fa-user-group floating-icon icon-14"></i>
+        <i className="fa-solid fa-pencil floating-icon icon-15"></i>
+        <i className="fa-solid fa-database floating-icon icon-16"></i>
+        <i className="fa-solid fa-repeat floating-icon icon-17"></i>
+        <i className="fa-solid fa-people-group floating-icon icon-18"></i>
+        <i className="fa-solid fa-calculator floating-icon icon-19"></i>
+        <i className="fa-solid fa-server floating-icon icon-20"></i>
+        <i className="fa-solid fa-handshake floating-icon icon-21"></i>
+        <i className="fa-solid fa-mobile-screen floating-icon icon-22"></i>
+        <i className="fa-solid fa-message floating-icon icon-23"></i>
+        <i className="fa-solid fa-desktop floating-icon icon-24"></i>
+        <i className="fa-solid fa-trophy floating-icon icon-25"></i>
+        <i className="fa-solid fa-gear floating-icon icon-26"></i>
+        <i className="fa-solid fa-star floating-icon icon-27"></i>
+        <i className="fa-solid fa-clock floating-icon icon-28"></i>
+        <i className="fa-solid fa-exchange-alt floating-icon icon-29"></i>
+        <i className="fa-solid fa-certificate floating-icon icon-30"></i>
+      </div>
+      
+      <div className={isToggled ? "auth-wrapper toggled" : "auth-wrapper"}>
+        <div className="background-shape"></div>
+        <div className="secondary-shape"></div>
 
       {/* --- LOGIN PANEL --- */}
       <div className="credentials-panel signin">
@@ -298,6 +333,7 @@ export default function Login() {
       <div className="welcome-section signup">
         <h2 className="slide-element">WELCOME!</h2>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

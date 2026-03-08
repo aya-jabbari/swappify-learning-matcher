@@ -61,15 +61,20 @@ class SkillsController extends Controller{
     ]);
 
     $userId = $request->user()->id;
+    $teachSkill = trim($request->teach);
+    $learnSkill = trim($request->learn);
 
+    // More flexible matching: find users who can help with learning and need help with teaching
+    // Match 1: User knows what I want to learn (any type where they have the skill)
+    // Match 2: User wants/needs what I can teach (any type where they have the skill)
     $matches = User::where('id', '!=', $userId)
-        ->whereHas('skills', function ($q) use ($request) {
-            $q->where('skill_name', $request->learn)
-              ->where('type', 'knows');
+        ->whereHas('skills', function ($q) use ($learnSkill) {
+            // User has the skill I want to learn (case-insensitive)
+            $q->whereRaw("LOWER(skill_name) = LOWER(?)", [$learnSkill]);
         })
-        ->whereHas('skills', function ($q) use ($request) {
-            $q->where('skill_name', $request->teach)
-              ->where('type', 'wants_to_learn');
+        ->whereHas('skills', function ($q) use ($teachSkill) {
+            // User has the skill I can teach (case-insensitive)
+            $q->whereRaw("LOWER(skill_name) = LOWER(?)", [$teachSkill]);
         })
         ->get();
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import API from "../api";
 import "../styles/Profile.css"; 
 
@@ -16,21 +16,68 @@ export default function EditProfile({ onClose, onSaved }) {
 
   const [removePhotoFlag, setRemovePhotoFlag] = useState(false); // Flag to track if photo is being removed
 
+  // Autocomplete states
+  const [skillSuggestions, setSkillSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const debounceTimer = useRef(null);
+
   useEffect(() => {
     API.get("/me").then(res => {
+        console.log("Loaded user data:", res.data);
+        console.log("Skills from API:", res.data.skills);
+        
         setFormData({
           phone: res.data.phone || "",
           education: res.data.education || "",
           bio: res.data.bio || "",
         });
-        setSkills(res.data.skills || []);
+        
+        // Standardize skills structure
+        const normalizedSkills = (res.data.skills || []).map(skill => ({
+          id: skill.id,
+          skill_name: skill.skill_name || skill.name,
+          name: skill.skill_name || skill.name,
+          level: skill.level,
+          type: skill.type,
+        }));
+        console.log("Normalized skills:", normalizedSkills);
+        setSkills(normalizedSkills);
+        
         setImagePreview(res.data.profile_photo_url || res.data.photo_url);
         setLoading(false);
-      }).catch(err => { console.error(err); setLoading(false); });
+      }).catch(err => { 
+        console.error("Error loading profile:", err); 
+        setLoading(false); 
+      });
   }, []);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const searchSkills = useCallback(async (query) => {
+    if (!query || query.length < 1) {
+      setSkillSuggestions([]);
+      return;
+    }
+    try {
+      const res = await API.get('/skills/search', { params: { q: query } });
+      setSkillSuggestions(res.data);
+      setShowSuggestions(true);
+    } catch (err) { console.error(err); }
+  }, []);
+
+  const handleSkillNameChange = (value) => {
+    setNewSkill({...newSkill, name: value});
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => {
+      searchSkills(value);
+    }, 300);
+  };
+
+  const selectSkill = (skill) => {
+    setNewSkill({...newSkill, name: skill.name});
+    setShowSuggestions(false);
   };
 
   const handleImageChange = (e) => {
@@ -46,12 +93,18 @@ export default function EditProfile({ onClose, onSaved }) {
   const addSkill = () => {
     if (newSkill.name.trim()) {
       const skillToAdd = {
-        ...newSkill,
         id: Date.now(),
         skill_name: newSkill.name,
+        name: newSkill.name,
         level: Number(newSkill.level),
+        type: newSkill.type,
       };
-      setSkills((prev) => [...prev, skillToAdd]);
+      console.log("Adding skill to list:", skillToAdd);
+      setSkills((prev) => {
+        const updated = [...prev, skillToAdd];
+        console.log("Updated skills array:", updated);
+        return updated;
+      });
       setNewSkill({ name: "", level: 50, type: "knows" });
     }
   };
@@ -75,13 +128,37 @@ export default function EditProfile({ onClose, onSaved }) {
       data.append("phone", formData.phone);
       data.append("education", formData.education);
       data.append("bio", formData.bio);
-      data.append("skills", JSON.stringify(skills));
+      
+      // Debug log
+      console.log("=== BEFORE SUBMIT ===");
+      console.log("All skills in state:", skills);
+      console.log("Number of skills:", skills.length);
+      
+      // Append skills as proper array for Laravel validation
+      skills.forEach((skill, index) => {
+        const skillName = skill.skill_name || skill.name;
+        const skillLevel = skill.level;
+        const skillType = skill.type;
+        
+        console.log(`Appending skill ${index}:`, { skillName, skillLevel, skillType });
+        
+        data.append(`skills[${index}][name]`, skillName);
+        data.append(`skills[${index}][level]`, skillLevel);
+        data.append(`skills[${index}][type]`, skillType);
+      });
 
       if (profileImage) data.append("profile_photo", profileImage);
 
-      await API.post("/profile?_method=PUT", data, {
+      console.log("=== FORM DATA CONTENTS ===");
+      for (let [key, value] of data.entries()) {
+        console.log(`${key}: ${value}`);
+      }
+
+      const response = await API.post("/profile?_method=PUT", data, {
         headers: { "Content-Type": "multipart/form-data" },
       });
+
+      console.log("Response:", response);
 
       setSuccess("Changes saved!");
       window.dispatchEvent(new CustomEvent("profile-updated"));
@@ -91,6 +168,7 @@ export default function EditProfile({ onClose, onSaved }) {
         onClose();
       }, 1000);
     } catch (err) {
+      console.error("Error details:", err.response?.data);
       setError(err.response?.data?.message || "Error updating profile");
     } finally {
       setSaving(false);
@@ -175,8 +253,22 @@ export default function EditProfile({ onClose, onSaved }) {
             <div className="skills-manager">
               <h3>Skills & Mastery</h3>
               <div className="add-skill-bar">
-                 <input type="text" placeholder="Skill name" value={newSkill.name} 
-                  onChange={(e) => setNewSkill({...newSkill, name: e.target.value})} className="custom-input" />
+                 <div className="search-group" style={{flex: 1, position: 'relative'}}>
+                   <input type="text" placeholder="Search skill..." value={newSkill.name} 
+                    onChange={(e) => handleSkillNameChange(e.target.value)}
+                    onBlur={() => setTimeout(() => setShowSuggestions(false), 300)}
+                    onFocus={() => newSkill.name && setShowSuggestions(true)}
+                    className="custom-input" />
+                   {showSuggestions && skillSuggestions.length > 0 && (
+                     <div className="suggestions-box">
+                       {skillSuggestions.map(s => (
+                         <div key={s.id} className="suggestion-item" onMouseDown={() => selectSkill(s)}>
+                           {s.name}
+                         </div>
+                       ))}
+                     </div>
+                   )}
+                 </div>
                  <select value={newSkill.type} onChange={(e) => setNewSkill({...newSkill, type: e.target.value})} className="custom-input">
                     <option value="knows">I can teach</option>
                     <option value="wants_to_learn">I want to learn</option>

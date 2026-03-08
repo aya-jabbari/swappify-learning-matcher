@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Rating;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class ProfileController extends Controller
 
     public function update(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user();
         
         $validated = $request->validate([
             'phone' => 'nullable|string|max:20',
@@ -66,7 +67,7 @@ class ProfileController extends Controller
             foreach ($validated['skills'] as $skill) {
                 $user->skills()->create([
                     'skill_name' => $skill['name'],
-                    'level' => $skill['level'],
+                    'level' => $skill['level'] ?? 50,
                     'type' => $skill['type'],
                 ]);
             }
@@ -152,7 +153,8 @@ class ProfileController extends Controller
 
         return response()->json([
             'message' => 'Profile updated successfully',
-            'user' => $user,
+            'user' => $user->load('skills')->toArray(),
+            'skills' => $user->skills,
             'photo_url' => $user->photo ? asset($user->photo) : null,
         ]);
     }
@@ -166,8 +168,10 @@ class ProfileController extends Controller
             'comment' => 'nullable|string|max:500',
         ]);
 
+        $userId = $request->user()->id;
+
         $existing = Rating::where('swap_request_id', $validated['swap_request_id'])
-            ->where('rater_id', auth()->id())
+            ->where('rater_id', $userId)
             ->where('rated_user_id', $validated['rated_user_id'])
             ->first();
 
@@ -178,7 +182,7 @@ class ProfileController extends Controller
         $rating = Rating::create([
             'swap_request_id' => $validated['swap_request_id'],
             'rated_user_id' => $validated['rated_user_id'],
-            'rater_id' => auth()->id(),
+            'rater_id' => $userId,
             'score' => $validated['score'],
             'comment' => $validated['comment'],
         ]);
@@ -222,6 +226,24 @@ class ProfileController extends Controller
         ]);
     }
 
+    public function deleteRating(Request $request, $ratingId)
+    {
+        $rating = Rating::findOrFail($ratingId);
+        
+        // Only the person who made the rating can delete it
+        if ($rating->rater_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        
+        $ratedUserId = $rating->rated_user_id;
+        $rating->delete();
+        
+        // Update the rated user's rating stats
+        $this->updateUserRating($ratedUserId);
+        
+        return response()->json(['message' => 'Rating deleted successfully']);
+    }
+
     private function updateUserRating($userId)
     {
         $ratings = Rating::where('rated_user_id', $userId)->get();
@@ -232,6 +254,13 @@ class ProfileController extends Controller
             $user->update([
                 'rating_avg' => round($avgScore, 2),
                 'rating_count' => $ratings->count(),
+            ]);
+        } else {
+            // No ratings left, reset to 0
+            $user = User::find($userId);
+            $user->update([
+                'rating_avg' => 0,
+                'rating_count' => 0,
             ]);
         }
     }

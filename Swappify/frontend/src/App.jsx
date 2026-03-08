@@ -2,13 +2,16 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import Profile from "./pages/Profile"; 
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
+import ToastContainer from "./components/ToastContainer";
 // Import Register if you have it, otherwise users can't join from the landing page
 // import Register from "./pages/Register"; 
 
 function App() {
   return (
     <BrowserRouter>
+      <ToastContainer />
       <Routes>
         {/* The Landing Page is now correctly set as the root */}
         <Route path="/" element={<Home />} />
@@ -19,6 +22,7 @@ function App() {
         
         {/* Application Routes */}
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/settings" element={<Settings />} />
 
         {/* Dynamic Profile Route */}
         <Route path="/profile/:userId" element={<Profile />} />
