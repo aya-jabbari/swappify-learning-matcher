@@ -78,14 +78,22 @@ html, body, #root {
 /* --- 3. SIDEBAR (Fixed Contrast) --- */
 .sidebar {
     width: 260px;
-    /* CHANGED: Using a darker black tint for professional look */
-    background: rgba(0, 0, 0, 0.5); 
+    /* Dark Teal Sidebar */
+  background: linear-gradient(135deg, rgba(10, 79, 73, 0.95) 0%, rgba(7, 55, 52, 0.98) 100%);
     backdrop-filter: blur(10px);
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 2px solid rgba(13, 92, 86, 0.4);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.35);
     display: flex;
     flex-direction: column;
     padding: 30px 20px;
     flex-shrink: 0;
+}
+
+/* Keep Dashboard sidebar dark teal even if global .sidebar rules from other pages load later */
+.dashboard-container.page-wrapper .sidebar {
+  background: linear-gradient(135deg, rgba(10, 79, 73, 0.95) 0%, rgba(7, 55, 52, 0.98) 100%) !important;
+  border-right: 2px solid rgba(13, 92, 86, 0.4) !important;
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.35) !important;
 }
 
 /* CHANGED: Added Text Shadow so the Logo is visible on bright backgrounds */
@@ -138,11 +146,11 @@ html, body, #root {
     background: rgba(0, 0, 0, 0.25);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 2px solid #0a4f49 !important;
     border-radius: 16px;
     padding: 25px;
     margin-bottom: 25px;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15), 0 0 30px rgba(10, 79, 73, 0.8) !important;
     position: relative;
     overflow: visible;
 }
