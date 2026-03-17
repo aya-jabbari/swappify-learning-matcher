@@ -15,7 +15,12 @@ class AuthController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
             'password' => 'required|min:6|confirmed',
+            'g-recaptcha-response' => 'required',
         ]);
+
+        if (!$this->verifyCaptcha($request->input('g-recaptcha-response'))) {
+            return response()->json(['message' => 'Captcha verification failed'], 422);
+        }
 
         $user = User::create([
             'name' => $validated['name'],
@@ -40,7 +45,12 @@ class AuthController extends Controller
         $request->validate([
             'email' => 'required|email',
             'password' => 'required',
+            'g-recaptcha-response' => 'required',
         ]);
+
+        if (!$this->verifyCaptcha($request->input('g-recaptcha-response'))) {
+            return response()->json(['message' => 'Captcha verification failed'], 422);
+        }
 
         $user = User::where('email', $request->email)->first();
 
@@ -160,4 +170,26 @@ class AuthController extends Controller
 
     return response()->json($formattedUsers);
 }
+
+    private function verifyCaptcha($response)
+    {
+        $secret = env('RECAPTCHA_SECRET_KEY');
+        $url = 'https://www.google.com/recaptcha/api/siteverify';
+        $data = [
+            'secret' => $secret,
+            'response' => $response
+        ];
+        $options = [
+            'http' => [
+                'header' => "Content-type: application/x-www-form-urlencoded\r\n",
+                'method' => 'POST',
+                'content' => http_build_query($data)
+            ]
+        ];
+        $context = stream_context_create($options);
+        $result = file_get_contents($url, false, $context);
+        $resultJson = json_decode($result);
+        return $resultJson->success;
+    }
 }
+

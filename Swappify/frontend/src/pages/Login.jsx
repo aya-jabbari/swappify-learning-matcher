@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../api";
+import ReCAPTCHA from "react-google-recaptcha";
 import "../App.css";
 
 export default function Login() {
@@ -10,59 +11,70 @@ export default function Login() {
   const [registerMessage, setRegisterMessage] = useState("");
   const [loginErrors, setLoginErrors] = useState({});
   const [registerErrors, setRegisterErrors] = useState({});
+  const [loginCaptchaToken, setLoginCaptchaToken] = useState(null);
+  const [registerCaptchaToken, setRegisterCaptchaToken] = useState(null);
+
+  const RECAPTCHA_SITE_KEY =
+    import.meta.env.VITE_RECAPTCHA_SITE_KEY || "6LdUwIksAAAAAA2QlG-njMfKiP3p3z3-vdTdBjxx";
 
   const handleLoginChange = (e) => setLoginForm({ ...loginForm, [e.target.name]: e.target.value });
   const handleRegisterChange = (e) => setRegisterForm({ ...registerForm, [e.target.name]: e.target.value });
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    if (!loginCaptchaToken) {
+      setLoginMessage("Veuillez cocher la case reCAPTCHA.");
+      return;
+    }
+
     setLoginErrors({});
     setLoginMessage("");
+
     try {
-      const res = await API.post("/login", loginForm);
+      const res = await API.post("/login", { 
+        ...loginForm, 
+        'g-recaptcha-response': loginCaptchaToken 
+      });
       localStorage.setItem("token", res.data.token);
       window.location.href = "/dashboard";
     } catch (err) {
+      setLoginCaptchaToken(null);
       if (err.response?.data?.errors) {
         setLoginErrors(err.response.data.errors);
-      } else if (err.response?.data?.message === "Invalid credentials") {
-        setLoginMessage("Password incorrect. Please try again.");
       } else {
-        setLoginMessage(err.response?.data?.message || "Error logging in");
+        setLoginMessage(err.response?.data?.message || "Identifiants incorrects.");
       }
     }
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
-    setRegisterErrors({});
-    setRegisterMessage("");
-
-    // Password validation
-    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/;
-    if (!passwordRegex.test(registerForm.password)) {
-      setRegisterErrors({
-        password: ["Password must be at least 8 characters long and include both letters and numbers."],
-      });
+    if (!registerCaptchaToken) {
+      setRegisterMessage("Veuillez cocher la case reCAPTCHA.");
       return;
     }
 
+    setRegisterErrors({});
+    setRegisterMessage("");
+
     try {
-      const res = await API.post("/register", registerForm);
+      const res = await API.post("/register", { 
+        ...registerForm, 
+        'g-recaptcha-response': registerCaptchaToken 
+      });
       localStorage.setItem("token", res.data.token);
-      setRegisterMessage("Registered successfully!");
-      setRegisterForm({ name: "", email: "", password: "", password_confirmation: "" });
+      setRegisterMessage("Compte créé avec succès !");
       setTimeout(() => (window.location.href = "/dashboard"), 1000);
     } catch (err) {
+      setRegisterCaptchaToken(null);
       if (err.response?.data?.errors) {
         setRegisterErrors(err.response.data.errors);
-        setRegisterMessage("Please fix the errors below");
       } else {
-        setRegisterMessage(err.response?.data?.message || "Error registering");
+        setRegisterMessage(err.response?.data?.message || "Erreur d'inscription.");
       }
     }
   };
-
+  
   return (
     <>
       {/* Animated Background Icons */}
@@ -156,6 +168,9 @@ export default function Login() {
                 {loginMessage}
               </span>
             )}
+          </div>
+          <div className="field-wrapper recaptcha-wrapper slide-element">
+            <ReCAPTCHA sitekey={RECAPTCHA_SITE_KEY} onChange={setLoginCaptchaToken} />
           </div>
           <div className="field-wrapper slide-element">
             <button className="submit-button" type="submit">
@@ -305,6 +320,9 @@ export default function Login() {
                 {registerErrors.password_confirmation[0]}
               </span>
             )}
+          </div>
+          <div className="field-wrapper recaptcha-wrapper slide-element">
+            <ReCAPTCHA sitekey={RECAPTCHA_SITE_KEY} onChange={setRegisterCaptchaToken} />
           </div>
           <div className="field-wrapper slide-element">
             <button className="submit-button" type="submit">
