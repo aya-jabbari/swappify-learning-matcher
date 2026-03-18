@@ -10,6 +10,8 @@ export default function Settings() {
   const [loading, setLoading] = useState(true);
   const [isNotificationDropdownOpen, setIsNotificationDropdownOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [lastUnreadMessageCount, setLastUnreadMessageCount] = useState(0);
+  const [notificationsInitialized, setNotificationsInitialized] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settings, setSettings] = useState({
     notify_new_requests: true,
@@ -39,6 +41,66 @@ export default function Settings() {
     }
   };
 
+  const playNotificationSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const audioContext = new AudioCtx();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+      gainNode.gain.setValueAtTime(0.001, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.07, audioContext.currentTime + 0.01);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.18);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.2);
+    } catch (error) {
+      console.warn('Notification sound unavailable', error);
+    }
+  };
+
+  const refreshNotifications = async () => {
+    try {
+      const [incomingRes, unreadRes] = await Promise.all([
+        API.get('/swap-requests/incoming'),
+        API.get('/notifications/messages-unread'),
+      ]);
+
+      const incomingData = Array.isArray(incomingRes.data) ? incomingRes.data : [];
+      const swapNotifications = incomingData
+        .filter(req => req.status === 'pending')
+        .map(req => ({
+          id: `request-${req.id}`,
+          type: 'swap_request',
+          title: 'New Swap Request',
+          message: `${req.sender?.name || 'Someone'} wants to learn ${req.learn_skill}`,
+          timestamp: req.created_at,
+          data: req,
+          read: false,
+        }));
+
+      const messageNotifications = Array.isArray(unreadRes.data?.notifications)
+        ? unreadRes.data.notifications
+        : [];
+
+      setNotifications([...messageNotifications, ...swapNotifications]);
+
+      const currentUnread = Number(unreadRes.data?.total_unread || 0);
+      if (notificationsInitialized && currentUnread > lastUnreadMessageCount) {
+        playNotificationSound();
+      }
+      setLastUnreadMessageCount(currentUnread);
+      setNotificationsInitialized(true);
+    } catch (notifErr) {
+      console.warn('Could not load notifications', notifErr);
+    }
+  };
+
   // Load user and settings
   useEffect(() => {
     const loadData = async () => {
@@ -55,21 +117,7 @@ export default function Settings() {
           console.warn("Settings endpoint not available, using defaults", settingsErr);
         }
 
-        // Load notifications from incoming swap requests
-        try {
-          const incomingRes = await API.get("/swap-requests/incoming");
-          const notifs = (incomingRes.data || []).map(req => ({
-            id: `request-${req.id}`,
-            type: 'swap_request',
-            title: 'New Swap Request',
-            message: `${req.sender?.name || 'Someone'} wants to learn ${req.learn_skill}`,
-            timestamp: req.created_at,
-            data: req
-          }));
-          setNotifications(notifs);
-        } catch (notifErr) {
-          console.warn("Could not load notifications", notifErr);
-        }
+        await refreshNotifications();
       } catch (err) {
         console.error("Auth error:", err);
         navigate("/login");
@@ -80,6 +128,12 @@ export default function Settings() {
     
     loadData();
   }, [navigate]);
+
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(refreshNotifications, 5000);
+    return () => clearInterval(interval);
+  }, [user, lastUnreadMessageCount, notificationsInitialized]);
 
   // Handle password change
   const handlePasswordChange = async (e) => {
@@ -189,12 +243,21 @@ export default function Settings() {
                 <div className="notification-dropdown">
                   <div className="notification-dropdown-header">
                     <h4>Notifications</h4>
-                    <button 
-                      className="close-btn"
-                      onClick={() => setIsNotificationDropdownOpen(false)}
-                    >
-                      <i className="fa-solid fa-times"></i>
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        className="view-all-btn"
+                        style={{ width: 'auto', padding: '6px 10px', margin: 0 }}
+                        onClick={playNotificationSound}
+                      >
+                        Test Sound
+                      </button>
+                      <button
+                        className="close-btn"
+                        onClick={() => setIsNotificationDropdownOpen(false)}
+                      >
+                        <i className="fa-solid fa-times"></i>
+                      </button>
+                    </div>
                   </div>
                   {notifications.length === 0 ? (
                     <div className="notification-empty">
@@ -216,6 +279,28 @@ export default function Settings() {
                           <div className="notification-item-content">
                             <div className="notification-item-title">{notif.title}</div>
                             <div className="notification-item-message">{notif.message}</div>
+                            {notif.type === 'message' && notif.preview && (
+                              <div className="notification-item-message" style={{ opacity: 0.7 }}>
+                                “{notif.preview.length > 60 ? `${notif.preview.slice(0, 60)}...` : notif.preview}”
+                              </div>
+                            )}
+                            {notif.type === 'message' && (
+                              <button
+                                className="view-all-btn"
+                                style={{ marginTop: '8px', width: 'auto' }}
+                                onClick={() => {
+                                  navigate('/dashboard', {
+                                    state: {
+                                      openChatWithUserId: notif.other_user_id,
+                                      openChatWithUserName: notif.other_user_name,
+                                    },
+                                  });
+                                  setIsNotificationDropdownOpen(false);
+                                }}
+                              >
+                                Open Chat
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}

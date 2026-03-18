@@ -18,6 +18,7 @@ export default function Dashboard() {
   const [_matches, _setMatches] = useState([]); 
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
+  const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [newSkill, setNewSkill] = useState("");
   const [newSkillType, setNewSkillType] = useState("knows");
@@ -49,9 +50,73 @@ export default function Dashboard() {
   // Notification State
   const [isNotificationDropdownOpen, setIsNotificationDropdownOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const unreadMessageCountRef = useRef(0);
+  const notificationInitRef = useRef(false);
 
   const navigate = useNavigate();
   const location = useLocation();
+
+  const playNotificationSound = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const audioContext = new AudioCtx();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+      gainNode.gain.setValueAtTime(0.001, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.07, audioContext.currentTime + 0.01);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.18);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.2);
+    } catch (error) {
+      console.warn('Notification sound unavailable', error);
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const [incomingRes, unreadRes] = await Promise.all([
+        API.get('/swap-requests/incoming'),
+        API.get('/notifications/messages-unread'),
+      ]);
+
+      const incomingData = Array.isArray(incomingRes.data) ? incomingRes.data : [];
+      setIncoming(incomingData);
+
+      const swapNotifications = incomingData
+        .filter(req => req.status === 'pending')
+        .map(req => ({
+          id: `request-${req.id}`,
+          type: 'swap_request',
+          title: 'New Swap Request',
+          message: `${req.sender?.name || 'Someone'} wants to learn ${req.learn_skill}`,
+          timestamp: req.created_at,
+          data: req,
+          read: false,
+        }));
+
+      const messageNotifications = Array.isArray(unreadRes.data?.notifications)
+        ? unreadRes.data.notifications
+        : [];
+
+      setNotifications([...messageNotifications, ...swapNotifications]);
+
+      const currentUnreadMessages = Number(unreadRes.data?.total_unread || 0);
+      if (notificationInitRef.current && currentUnreadMessages > unreadMessageCountRef.current) {
+        playNotificationSound();
+      }
+      unreadMessageCountRef.current = currentUnreadMessages;
+      notificationInitRef.current = true;
+    } catch (error) {
+      console.warn('Could not refresh notifications', error);
+    }
+  }, [playNotificationSound]);
 
   // --- LOGOUT FUNCTION ---
   const handleLogout = async () => {
@@ -186,7 +251,10 @@ export default function Dashboard() {
     try {
       const res = await API.post(`/swap-request/${id}/accept`);
       setIncoming(prev => prev.map(r => r.id === id ? { ...r, status: 'accepted', sender: res.data.sender } : r));
+      setNotifications(prev => prev.filter(n => n.data?.id !== id));
       API.get("/matches").then(res => _setMatches(Array.isArray(res.data) ? res.data : [])).catch(e => console.log(e));
+      API.get("/swap-requests/partners").then(res => setPartners(Array.isArray(res.data) ? res.data : [])).catch(e => console.log(e));
+      refreshNotifications();
       window.showSuccess('Swap request accepted! 🎉');
     } catch (err) { 
       console.error(err);
@@ -204,6 +272,8 @@ export default function Dashboard() {
     try {
         await API.post(`/swap-request/${id}/reject`);
         setIncoming(incoming.filter(r => r.id !== id));
+      setNotifications(prev => prev.filter(n => n.data?.id !== id));
+        refreshNotifications();
         window.showSuccess('Request declined');
     } catch (err) { 
       console.error(err);
@@ -292,21 +362,12 @@ export default function Dashboard() {
     if (!user) return;
     API.get("/skills").then(res => setSkills(res.data)).catch(e => console.log(e));
     API.get("/matches").then(res => _setMatches(Array.isArray(res.data) ? res.data : [])).catch(e => console.log(e));
-    API.get("/swap-requests/incoming").then(res => {
-      setIncoming(res.data);
-      // Map incoming requests to notifications for the dropdown
-      const notifs = (res.data || []).map(req => ({
-        id: `request-${req.id}`,
-        type: 'swap_request',
-        title: 'New Swap Request',
-        message: `${req.sender?.name || 'Someone'} wants to learn ${req.learn_skill}`,
-        timestamp: req.created_at,
-        data: req
-      }));
-      setNotifications(notifs);
-    }).catch(e => console.log(e));
+    refreshNotifications();
     API.get("/swap-requests/sent").then(res => setOutgoing(res.data)).catch(e => console.log(e));
-  }, [user]);
+    API.get("/swap-requests/partners").then(res => setPartners(Array.isArray(res.data) ? res.data : [])).catch(e => console.log(e));
+    const interval = setInterval(refreshNotifications, 5000);
+    return () => clearInterval(interval);
+  }, [user, refreshNotifications]);
 
   useEffect(() => {
     const targetUserId = location.state?.openChatWithUserId;
@@ -391,12 +452,21 @@ export default function Dashboard() {
                 <div className="notification-dropdown">
                   <div className="notification-dropdown-header">
                     <h4>Notifications</h4>
-                    <button 
-                      className="close-btn"
-                      onClick={() => setIsNotificationDropdownOpen(false)}
-                    >
-                      <i className="fa-solid fa-times"></i>
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        className="view-all-btn"
+                        style={{ width: 'auto', padding: '6px 10px', margin: 0 }}
+                        onClick={playNotificationSound}
+                      >
+                        Test Sound
+                      </button>
+                      <button
+                        className="close-btn"
+                        onClick={() => setIsNotificationDropdownOpen(false)}
+                      >
+                        <i className="fa-solid fa-times"></i>
+                      </button>
+                    </div>
                   </div>
                   {notifications.length === 0 ? (
                     <div className="notification-empty">
@@ -418,6 +488,28 @@ export default function Dashboard() {
                           <div className="notification-item-content">
                             <div className="notification-item-title">{notif.title}</div>
                             <div className="notification-item-message">{notif.message}</div>
+                            {notif.type === 'message' && notif.preview && (
+                              <div className="notification-item-message" style={{ opacity: 0.7 }}>
+                                “{notif.preview.length > 60 ? `${notif.preview.slice(0, 60)}...` : notif.preview}”
+                              </div>
+                            )}
+                            {notif.type === 'message' && (
+                              <button
+                                className="view-all-btn"
+                                style={{ marginTop: '8px', width: 'auto' }}
+                                onClick={() => {
+                                  navigate('/dashboard', {
+                                    state: {
+                                      openChatWithUserId: notif.other_user_id,
+                                      openChatWithUserName: notif.other_user_name,
+                                    },
+                                  });
+                                  setIsNotificationDropdownOpen(false);
+                                }}
+                              >
+                                Open Chat
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -563,6 +655,7 @@ export default function Dashboard() {
                       {r.status === "accepted" && (
                         <>
                           <span className="accepted-badge">✓ Accepted</span>
+                          <button className="action-btn primary-btn" onClick={() => openRatingModal(r.id, r.receiver.id, r.receiver.name)}>Rate</button>
                           <button className="action-btn secondary-btn" onClick={() => startChatWith(r.receiver.id, r.receiver.name)}>Message</button>
                           <Link to={`/profile/${r.receiver.id}`}><button className="action-btn secondary-btn">Profile</button></Link>
                         </>
@@ -615,6 +708,45 @@ export default function Dashboard() {
                     </div>
                   </div>
                 ))
+              )}
+            </div>
+
+            {/* WIDGET: PARTNERS */}
+            <div className="glass-card">
+              <h3 className="card-title">Partners</h3>
+              {partners.length === 0 ? (
+                <div className="empty-state-message">
+                  <i className="fa-solid fa-user-group"></i>
+                  <p>No partners yet</p>
+                  <small>Accepted swaps will appear here</small>
+                </div>
+              ) : (
+                <div className="partners-list">
+                  {partners.map(partner => (
+                    <div key={partner.id} className="partner-item">
+                      <div className="partner-main">
+                        <div className="partner-avatar">
+                          {partner.profile_photo_url || partner.photo_url ? (
+                            <img src={partner.profile_photo_url || partner.photo_url} alt={partner.name} className="partner-avatar-img" />
+                          ) : (
+                            <span>{partner.name?.charAt(0)?.toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div>
+                          <strong>{partner.name}</strong>
+                          <p className="partner-swap-meta">
+                            Teach: <span>{partner.teach_skill}</span> • Learn: <span>{partner.learn_skill}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="request-actions">
+                        <button className="action-btn primary-btn" onClick={() => openRatingModal(partner.swap_request_id, partner.id, partner.name)}>Rate</button>
+                        <button className="action-btn secondary-btn" onClick={() => startChatWith(partner.id, partner.name)}>Message</button>
+                        <Link to={`/profile/${partner.id}`}><button className="action-btn secondary-btn">Profile</button></Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>

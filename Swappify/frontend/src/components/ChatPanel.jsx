@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import API from '../api';
 import styles from './ChatPanel.module.css';
 
@@ -9,6 +9,22 @@ export default function ChatPanel({ user, openWithUserId, openWithUserName }) {
   const [messageText, setMessageText] = useState('');
   const [loadingConversations, setLoadingConversations] = useState(false);
   const messagesEndRef = useRef(null);
+
+  const sortMessagesByTimestamp = (items = []) => {
+    return [...items].sort((a, b) => {
+      const timeA = Date.parse(a?.created_at || '') || 0;
+      const timeB = Date.parse(b?.created_at || '') || 0;
+      if (timeA !== timeB) return timeA - timeB;
+
+      const idA = Number(a?.id);
+      const idB = Number(b?.id);
+      if (!Number.isNaN(idA) && !Number.isNaN(idB)) return idA - idB;
+
+      return String(a?.id ?? '').localeCompare(String(b?.id ?? ''));
+    });
+  };
+
+  const orderedMessages = useMemo(() => sortMessagesByTimestamp(messages), [messages]);
 
   useEffect(() => {
     loadConversations();
@@ -89,7 +105,7 @@ export default function ChatPanel({ user, openWithUserId, openWithUserName }) {
   const loadMessages = async (conversationId) => {
     try {
       const res = await API.get(`/conversations/${conversationId}/messages`);
-      setMessages(res.data || []);
+      setMessages(sortMessagesByTimestamp(res.data || []));
     } catch (err) {
       console.error('loadMessages', err);
     }
@@ -110,9 +126,10 @@ export default function ChatPanel({ user, openWithUserId, openWithUserName }) {
       sender: user,
       created_at: new Date().toISOString(),
       pending: true,
+      read_at: null,
     };
 
-    setMessages(prev => [...prev, tempMessage]);
+    setMessages(prev => sortMessagesByTimestamp([...prev, tempMessage]));
     setMessageText('');
 
     try {
@@ -190,20 +207,33 @@ export default function ChatPanel({ user, openWithUserId, openWithUserName }) {
       </div>
 
       <div className={styles.messagesContainer} role="log" aria-live="polite">
-        {messages.length === 0 ? (
+        {orderedMessages.length === 0 ? (
           <div className={styles.emptyText}>
             <i className="fa-solid fa-comment-dots" style={{fontSize: '48px', opacity: 0.2, marginBottom: '12px', display: 'block'}}></i>
             <p style={{margin: 0}}>No messages yet</p>
             <small style={{fontSize: '12px', opacity: 0.5}}>Start the conversation!</small>
           </div>
         ) : (
-          messages.map(msg => (
+          orderedMessages.map(msg => (
             <div
               key={msg.id}
               className={`${styles.message} ${msg.sender_id === user.id ? styles.messageSent : styles.messageReceived}`}
             >
               <div className={styles.messageBody}>{msg.body}</div>
-              <div className={styles.messageMeta}>{new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</div>
+              <div className={styles.messageMetaRow}>
+                <div className={styles.messageMeta}>{new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</div>
+                {msg.sender_id === user.id && (
+                  <div className={styles.messageSeenMeta}>
+                    {msg.pending ? (
+                      <span className={styles.messageSending}>Sending...</span>
+                    ) : msg.read_at ? (
+                      <span className={styles.messageSeen}>✓✓ Seen</span>
+                    ) : (
+                      <span className={styles.messageSentStatus}>✓ Sent</span>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ))
         )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import API from '../api';
 import './RatingModal.css';
 
 export default function RatingModal({ isOpen, onClose, swapRequestId, ratedUserId, ratedUserName, onRatingSubmitted }) {
@@ -22,27 +23,13 @@ export default function RatingModal({ isOpen, onClose, swapRequestId, ratedUserI
     setError('');
 
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://127.0.0.1:8081/api/rate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({
-          swap_request_id: swapRequestId,
-          rated_user_id: ratedUserId,
-          score: score,
-          comment: comment || null,
-        }),
+      const response = await API.post('/rate', {
+        swap_request_id: swapRequestId,
+        rated_user_id: ratedUserId,
+        score,
+        comment: comment || null,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to submit rating');
-      }
+      const data = response.data;
 
       // Reset form
       setScore(0);
@@ -64,7 +51,7 @@ export default function RatingModal({ isOpen, onClose, swapRequestId, ratedUserI
       // Close modal
       onClose();
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.message || err.message || 'Failed to submit rating');
     } finally {
       setLoading(false);
     }

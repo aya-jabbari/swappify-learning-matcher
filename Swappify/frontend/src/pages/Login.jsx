@@ -128,8 +128,8 @@ export default function Login() {
               value={loginForm.email}
               onChange={handleLoginChange}
             />
-            <label>Username</label>
-            <i className="fa-solid fa-user"></i>
+            <label>Email</label>
+            <i className="fa-solid fa-envelope"></i>
             {loginErrors.email && (
               <span
                 style={{

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Rating;
+use App\Models\SwapRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -169,6 +170,31 @@ class ProfileController extends Controller
         ]);
 
         $userId = $request->user()->id;
+
+        if ((int) $validated['rated_user_id'] === (int) $userId) {
+            return response()->json(['message' => 'You cannot rate yourself.'], 422);
+        }
+
+        $swapRequest = SwapRequest::findOrFail($validated['swap_request_id']);
+
+        $isParticipant = ((int) $swapRequest->sender_id === (int) $userId)
+            || ((int) $swapRequest->receiver_id === (int) $userId);
+
+        if (! $isParticipant) {
+            return response()->json(['message' => 'You are not part of this swap.'], 403);
+        }
+
+        if ($swapRequest->status !== 'accepted') {
+            return response()->json(['message' => 'You can only rate accepted swaps.'], 422);
+        }
+
+        $partnerId = (int) $swapRequest->sender_id === (int) $userId
+            ? (int) $swapRequest->receiver_id
+            : (int) $swapRequest->sender_id;
+
+        if ((int) $validated['rated_user_id'] !== $partnerId) {
+            return response()->json(['message' => 'You can only rate your swap partner.'], 422);
+        }
 
         $existing = Rating::where('swap_request_id', $validated['swap_request_id'])
             ->where('rater_id', $userId)

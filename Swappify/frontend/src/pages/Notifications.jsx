@@ -11,6 +11,33 @@ export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
   const [filter, setFilter] = useState("all"); // all, requests, messages, ratings
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState(null);
+
+  const loadNotifications = async () => {
+    const [incomingRes, unreadRes] = await Promise.all([
+      API.get('/swap-requests/incoming'),
+      API.get('/notifications/messages-unread'),
+    ]);
+
+    const incomingData = Array.isArray(incomingRes.data) ? incomingRes.data : [];
+    const incomingNotifs = incomingData
+      .filter((req) => req.status === "pending")
+      .map((req) => ({
+        id: `request-${req.id}`,
+        type: "swap_request",
+        title: "Swap Request",
+        message: `${req.sender?.name || "Someone"} requested to swap skills`,
+        data: req,
+        timestamp: req.created_at,
+        read: false,
+      }));
+
+    const messageNotifs = Array.isArray(unreadRes.data?.notifications)
+      ? unreadRes.data.notifications
+      : [];
+
+    setNotifications([...messageNotifs, ...incomingNotifs]);
+  };
 
   // Load user and notifications
   useEffect(() => {
@@ -18,23 +45,7 @@ export default function Notifications() {
       try {
         const userRes = await API.get("/me");
         setUser(userRes.data);
-
-        // Fetch incoming swap requests
-        try {
-          const incomingRes = await API.get("/swap-requests/incoming");
-          const incomingNotifs = (incomingRes.data || []).map((req) => ({
-            id: `request-${req.id}`,
-            type: "swap_request",
-            title: "Swap Request",
-            message: `${req.requester_name} requested to swap skills`,
-            data: req,
-            timestamp: req.created_at,
-            read: false,
-          }));
-          setNotifications((prev) => [...incomingNotifs, ...prev]);
-        } catch (err) {
-          console.warn("Could not fetch swap requests", err);
-        }
+        await loadNotifications();
       } catch (err) {
         console.error("Auth error:", err);
         navigate("/login");
@@ -45,6 +56,14 @@ export default function Notifications() {
 
     loadData();
   }, [navigate]);
+
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(() => {
+      loadNotifications().catch((err) => console.warn('Could not refresh notifications', err));
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -59,6 +78,34 @@ export default function Notifications() {
 
   const handleDismiss = (id) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const handleAccept = async (notif) => {
+    if (!notif?.data?.id) return;
+    setActionLoadingId(notif.id);
+    try {
+      await API.post(`/swap-request/${notif.data.id}/accept`);
+      setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+    } catch (err) {
+      console.error("Accept failed", err);
+      alert(err.response?.data?.message || "Failed to accept request");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleDecline = async (notif) => {
+    if (!notif?.data?.id) return;
+    setActionLoadingId(notif.id);
+    try {
+      await API.post(`/swap-request/${notif.data.id}/reject`);
+      setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+    } catch (err) {
+      console.error("Decline failed", err);
+      alert(err.response?.data?.message || "Failed to decline request");
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   const handleMarkAsRead = (id) => {
@@ -236,21 +283,34 @@ export default function Notifications() {
                       <div className="notification-actions">
                         <button
                           className="btn-accept"
-                          onClick={() => {
-                            // Handle accept
-                            handleDismiss(notif.id);
-                          }}
+                          onClick={() => handleAccept(notif)}
+                          disabled={actionLoadingId === notif.id}
                         >
-                          <i className="fa-solid fa-check"></i> Accept
+                          <i className="fa-solid fa-check"></i> {actionLoadingId === notif.id ? "Accepting..." : "Accept"}
                         </button>
                         <button
                           className="btn-decline"
+                          onClick={() => handleDecline(notif)}
+                          disabled={actionLoadingId === notif.id}
+                        >
+                          <i className="fa-solid fa-times"></i> {actionLoadingId === notif.id ? "Declining..." : "Decline"}
+                        </button>
+                      </div>
+                    )}
+                    {notif.type === "message" && (
+                      <div className="notification-actions">
+                        <button
+                          className="btn-accept"
                           onClick={() => {
-                            // Handle decline
-                            handleDismiss(notif.id);
+                            navigate('/dashboard', {
+                              state: {
+                                openChatWithUserId: notif.other_user_id,
+                                openChatWithUserName: notif.other_user_name,
+                              },
+                            });
                           }}
                         >
-                          <i className="fa-solid fa-times"></i> Decline
+                          <i className="fa-solid fa-comment"></i> Open Chat
                         </button>
                       </div>
                     )}

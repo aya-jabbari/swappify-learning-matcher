@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/swap-request', [SwapRequestController::class, 'send']);
     Route::get('/swap-requests/incoming', [SwapRequestController::class, 'incoming']);
     Route::get('/swap-requests/sent', [SwapRequestController::class, 'sent']);
+    Route::get('/swap-requests/partners', [SwapRequestController::class, 'partners']);
     Route::post('/swap-request/{id}/accept', [SwapRequestController::class, 'accept']);
     Route::post('/swap-request/{id}/reject', [SwapRequestController::class, 'reject']);
     Route::delete('/swap-request/{id}', [SwapRequestController::class, 'delete']);
@@ -47,6 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     
     // Routes chat
     Route::get('/conversations', [ChatController::class, 'conversations']);
+    Route::get('/notifications/messages-unread', [ChatController::class, 'unreadNotifications']);
     Route::get('/conversations/{conversationId}/messages', [ChatController::class, 'getMessages']);
     Route::post('/conversations/{conversationId}/messages', [ChatController::class, 'sendMessage']);
     Route::post('/conversations/start/{userId}', [ChatController::class, 'startOrGetConversation']);

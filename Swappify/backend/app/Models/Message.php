@@ -11,7 +11,11 @@ class Message extends Model
 {
     use HasFactory, BroadcastsEvents;
 
-    protected $fillable = ['conversation_id', 'sender_id', 'body'];
+    protected $fillable = ['conversation_id', 'sender_id', 'body', 'read_at'];
+
+    protected $casts = [
+        'read_at' => 'datetime',
+    ];
 
     public function conversation()
     {

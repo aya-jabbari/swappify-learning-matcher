@@ -21,11 +21,17 @@ class ChatController
             }])
             ->latest('updated_at')
             ->get()
-            ->map(function ($conv) use ($user) {
+            ->map(function (Conversation $conv) use ($user) {
+                $unreadCount = $conv->messages()
+                    ->whereNull('read_at')
+                    ->where('sender_id', '!=', $user->id)
+                    ->count();
+
                 return [
                     'id' => $conv->id,
                     'other_user' => $conv->getOtherUser($user->id),
                     'last_message' => $conv->messages->first(),
+                    'unread_count' => $unreadCount,
                 ];
             });
 
@@ -40,6 +46,11 @@ class ChatController
         if ($conversation->user_id_1 != $user->id && $conversation->user_id_2 != $user->id) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
+
+        $conversation->messages()
+            ->where('sender_id', '!=', $user->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
 
         $messages = $conversation->messages()->with('sender')->get();
         return response()->json($messages);
@@ -87,5 +98,53 @@ class ChatController
         }
 
         return response()->json($conversation);
+    }
+
+    public function unreadNotifications()
+    {
+        $user = Auth::user();
+
+        $conversations = Conversation::where('user_id_1', $user->id)
+            ->orWhere('user_id_2', $user->id)
+            ->with(['user1', 'user2'])
+            ->get();
+
+        $notifications = $conversations->map(function (Conversation $conversation) use ($user) {
+            $unreadMessagesQuery = $conversation->messages()
+                ->where('sender_id', '!=', $user->id)
+                ->whereNull('read_at');
+
+            $unreadCount = $unreadMessagesQuery->count();
+
+            if ($unreadCount === 0) {
+                return null;
+            }
+
+            $lastUnreadMessage = $unreadMessagesQuery
+                ->with('sender')
+                ->latest('created_at')
+                ->first();
+
+            $otherUser = $conversation->getOtherUser($user->id);
+
+            return [
+                'id' => 'message-' . $conversation->id,
+                'type' => 'message',
+                'conversation_id' => $conversation->id,
+                'other_user_id' => $otherUser?->id,
+                'other_user_name' => $otherUser?->name,
+                'title' => 'New message',
+                'message' => ($otherUser?->name ?? 'Someone') . ($unreadCount > 1 ? " sent {$unreadCount} unread messages" : ' sent you a message'),
+                'preview' => $lastUnreadMessage?->body,
+                'timestamp' => $lastUnreadMessage?->created_at,
+                'unread_count' => $unreadCount,
+                'read' => false,
+            ];
+        })->filter()->values();
+
+        return response()->json([
+            'total_unread' => $notifications->sum('unread_count'),
+            'notifications' => $notifications,
+        ]);
     }
 }
